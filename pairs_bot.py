@@ -97,8 +97,7 @@ def signal_text(sig):
              "🔁 <b>Martingale levels:</b>"]
     for i in range(1, MARTINGALE_LEVELS + 1):
         lines.append(f"• Level {i} → {clock(entry + timedelta(minutes=EXPIRY_MIN * i))}")
-    lines += ["", "⚠️ <i>Martingale means doubling your stake after a loss. It is high risk and can wipe out your account. "
-              + ("Test signal, not a guarantee.</i>" if RANDOM_MODE else "Strength = how many of 5 indicators agree. Not a guarantee.</i>")]
+    lines += ["", "⚠️ <i>Trade with caution.</i>"]
     return "\n".join(lines)
 
 
