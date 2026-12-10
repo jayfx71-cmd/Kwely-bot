@@ -19,7 +19,8 @@ EXPIRY_MIN = 2              # trade length in minutes
 CADENCE_MIN = 7             # a new signal about every 7 minutes
 MAX_WAIT_SEC = 330          # a run may wait this long for its slot
 CANDIDATES = 3              # pairs looked at per signal, the best one is posted
-START_MIN, END_MIN = 6 * 60, 21 * 60          # UTC minutes of the day = 07:00 to 22:00 Nigeria time
+START_MIN, END_MIN = 6 * 60, 23 * 60          # UTC minutes of the day = 07:00 to 00:00 (midnight) Nigeria time
+SEND_SUMMARY = False        # no daily recap
 SUMMARY_AFTER_MIN = 21 * 60 + 10
 MARTINGALE_LEVELS = 3
 LAGOS = timedelta(hours=1)
@@ -212,13 +213,13 @@ def main():
     if not RANDOM_MODE:
         resolve(s, now)
     m = now.hour * 60 + now.minute
-    if m >= SUMMARY_AFTER_MIN and day not in s["summaries"]:
+    if SEND_SUMMARY and m >= SUMMARY_AFTER_MIN and day not in s["summaries"]:
         rows = [t for t in s["done"] if t.get("day") == day]
         if rows:
             tg_send(summary_text(day, rows))
         s["summaries"].append(day)
         s["summaries"] = s["summaries"][-10:]
-    elif START_MIN <= m < END_MIN:
+    if START_MIN <= m < END_MIN:
         lp = s.get("last_post")
         lp = datetime.fromisoformat(lp) if lp else None
         session_start = now.replace(hour=START_MIN // 60, minute=0, second=0, microsecond=0)
