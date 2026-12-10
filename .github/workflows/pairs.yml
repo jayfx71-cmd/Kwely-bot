@@ -1,0 +1,43 @@
+name: Kwely pairs
+
+on:
+  schedule:
+    - cron: '*/5 6-21 * * 1-5'       # every 5 minutes, Mon-Fri (07:00 to 22:00 Nigeria time)
+  workflow_dispatch:                # lets you press "Run workflow" by hand
+
+concurrency: pairs                  # never two runs at the same time
+
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore the bot's memory
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: pairs-state-${{ github.run_id }}
+          restore-keys: pairs-state-
+
+      - name: Run the bot
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python pairs_bot.py
+
+      - name: Save the bot's memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: pairs-state-${{ github.run_id }}
