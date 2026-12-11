@@ -1,8 +1,8 @@
-name: Kwely pairs(OTC)
+name: Kwely pairs
 
 on:
   schedule:
-    - cron: '*/5 6-22 * * 1-5'       # every 5 minutes, Mon-Fri (07:00 to midnight Nigeria time)
+    - cron: '*/5 6-23 * * *'         # every 5 minutes, every day (07:00 to 01:00 Nigeria time)
   workflow_dispatch:                # lets you press "Run workflow" by hand
 
 concurrency: pairs                  # never two runs at the same time
