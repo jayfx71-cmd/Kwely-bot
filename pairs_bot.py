@@ -19,8 +19,19 @@ EXPIRY_MIN = 2              # trade length in minutes
 CADENCE_MIN = 7             # a new signal about every 7 minutes
 MAX_WAIT_SEC = 330          # a run may wait this long for its slot
 CANDIDATES = 3              # pairs looked at per signal, the best one is posted
-START_MIN, END_MIN = 6 * 60, 23 * 60          # UTC minutes of the day = 07:00 to 00:00 (midnight) Nigeria time
 SEND_SUMMARY = False        # no daily recap
+# Sessions in UTC minutes (Nigeria time is one hour ahead): 07:00-11:30, 12:00-16:30, 17:00-00:00. Runs every day, weekends too.
+SESSIONS = [("MORNING", 6 * 60, 10 * 60 + 30), ("AFTERNOON", 11 * 60, 15 * 60 + 30), ("EVENING", 16 * 60, 23 * 60)]
+OPEN_TEXT = {
+    "MORNING": "🌅 <b>Good morning, traders!</b> ☀️\nThe <b>morning session is now OPEN</b>. New signals every 7 minutes until 11:30 AM. Let's go! 🔥",
+    "AFTERNOON": "🌤 <b>Afternoon session is now OPEN!</b>\nNew signals every 7 minutes until 4:30 PM. Stay sharp! 💪",
+    "EVENING": "🌙 <b>Evening session is now OPEN!</b>\nNew signals every 7 minutes until midnight. Let's finish strong! 🔥",
+}
+CLOSE_TEXT = {
+    "MORNING": "☀️ <b>Morning session closed.</b>\nTake a break. The afternoon session starts at 12:00 PM 💪",
+    "AFTERNOON": "🌤 <b>Afternoon session closed.</b>\nRest a little. The evening session starts at 5:00 PM 🌙",
+    "EVENING": "🌃 <b>That's a wrap, traders!</b> 🏁\nThe evening session is closed.\n\nRest well, recharge, and we go again tomorrow at 7:00 AM ☀️🔥",
+}
 SUMMARY_AFTER_MIN = 21 * 60 + 10
 MARTINGALE_LEVELS = 3
 LAGOS = timedelta(hours=1)
@@ -98,7 +109,9 @@ def signal_text(sig):
              "🔁 <b>Martingale levels:</b>"]
     for i in range(1, MARTINGALE_LEVELS + 1):
         lines.append(f"• Level {i} → {clock(entry + timedelta(minutes=EXPIRY_MIN * i))}")
-    lines += ["", "⚠️ <i>Trade with caution.</i>"]
+    lines += ["", "ℹ️ <i>Martingale: if your trade loses, enter again at the next level with double the stake, "
+              "so one win can cover the earlier losses. Losses can pile up fast, so only use money you can afford to lose.</i>",
+              "", "⚠️ <i>Trade with caution.</i>"]
     return "\n".join(lines)
 
 
@@ -203,9 +216,6 @@ def main():
             print(f"Missing secret: {name}")
             sys.exit(1)
     now = datetime.now(timezone.utc)
-    if now.weekday() >= 5:
-        print("Weekend: the forex market is closed.")
-        return
     s = load()
     day = now.strftime("%Y-%m-%d")
     if s["day"] != day:
@@ -213,16 +223,32 @@ def main():
     if not RANDOM_MODE:
         resolve(s, now)
     m = now.hour * 60 + now.minute
+    sent = s.setdefault("sent_msgs", [])
+
+    def once(key, text):
+        if key not in sent:
+            tg_send(text)
+            sent.append(key)
+            del sent[:-30]
+
+    cur = None
+    for name, a, z in SESSIONS:
+        if z <= m < z + 90:                          # a session just ended
+            once(f"{day}:{name}:close", CLOSE_TEXT[name])
+        if a <= m < z:
+            cur = (name, a, z)
     if SEND_SUMMARY and m >= SUMMARY_AFTER_MIN and day not in s["summaries"]:
         rows = [t for t in s["done"] if t.get("day") == day]
         if rows:
             tg_send(summary_text(day, rows))
         s["summaries"].append(day)
         s["summaries"] = s["summaries"][-10:]
-    if START_MIN <= m < END_MIN:
+    if cur:
+        name, a, z = cur
+        once(f"{day}:{name}:open", OPEN_TEXT[name])
         lp = s.get("last_post")
         lp = datetime.fromisoformat(lp) if lp else None
-        session_start = now.replace(hour=START_MIN // 60, minute=0, second=0, microsecond=0)
+        session_start = now.replace(hour=a // 60, minute=a % 60, second=0, microsecond=0)
         go = False
         if lp is None or lp < session_start:
             go = True
